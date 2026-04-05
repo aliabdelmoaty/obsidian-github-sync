@@ -1,0 +1,39 @@
+# Dependencies
+node_modules/
+
+# Build output
+main.js
+*.js.map
+
+# TypeScript
+*.tsbuildinfo
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor directories
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Optional npm cache
+.npm
+
+# Obsidian cache (do not commit workspace state)
+.obsidian/workspace
+.obsidian/workspace.json
+.obsidian/cache

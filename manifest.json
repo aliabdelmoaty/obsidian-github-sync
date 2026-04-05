@@ -1,0 +1,10 @@
+{
+  "id": "obsidian-github-sync",
+  "name": "GitHub Sync",
+  "version": "1.0.0",
+  "minAppVersion": "1.0.0",
+  "description": "Sync your Obsidian vault with a GitHub repository",
+  "author": "Ali Mohamed",
+  "authorUrl": "https://github.com/aliabdelmoaty",
+  "isDesktopOnly": true
+}
