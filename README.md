@@ -1,368 +1,428 @@
-# GitHub Sync — Obsidian Plugin
+# GitHub Sync - Obsidian Plugin
 
-Sync your Obsidian vault with a GitHub repository using native `git` commands.  
-Full sync (pull → commit → push), auto-sync on a timer, sync on file save, conflict detection, and more — all from inside Obsidian.
-
----
+Sync your Obsidian vault with a GitHub repository using native git commands.
+The plugin supports one-click sync, scheduled sync, sync-on-save, conflict guidance, status/log modals, and first-time setup flows for both empty and already-populated remotes.
 
 ## Table of Contents
 
-- [Features](#features)
+- [What This Plugin Does](#what-this-plugin-does)
 - [Requirements](#requirements)
+- [Quick Setup (Step-by-Step)](#quick-setup-step-by-step)
+- [First-Time Setup Scenarios](#first-time-setup-scenarios)
 - [Installation](#installation)
-- [Building from Source](#building-from-source)
-- [Configuration](#configuration)
-- [Commands](#commands)
-- [Status Bar](#status-bar)
-- [Auto-Sync](#auto-sync)
-- [Conflict Resolution](#conflict-resolution)
-- [Token Security](#token-security)
+- [Build From Source](#build-from-source)
+- [Settings Reference](#settings-reference)
+- [Commands Reference](#commands-reference)
+- [How Sync Works](#how-sync-works)
+- [Status Bar States](#status-bar-states)
+- [Conflict Resolution Guide](#conflict-resolution-guide)
+- [Security and Token Handling](#security-and-token-handling)
 - [Troubleshooting](#troubleshooting)
 - [FAQ](#faq)
 - [Contributing](#contributing)
 - [License](#license)
 
----
+## What This Plugin Does
 
-## Features
+GitHub Sync brings common git tasks directly into Obsidian so you do not have to switch to a terminal for normal vault syncing.
 
 | Feature | Details |
 |---|---|
-| **Full Sync** | Pull → Stage all → Commit → Push in one command |
-| **Pull** | Fetch and merge the latest remote changes |
-| **Push** | Stage, commit with a configurable message, and push |
-| **Auto-Sync** | Configurable interval (1–120 min) for hands-free syncing |
-| **Sync on Startup** | Automatically pull when Obsidian opens |
-| **Sync on File Save** | Auto-commit after every save (debounced 30 s) |
-| **Conflict Detection** | Clear modal listing every conflicted file with resolution steps |
-| **Status Bar** | Live sync state and "X min ago" timestamp — click to trigger a sync |
-| **Git Log & Status** | View `git log` and `git status` output directly in Obsidian |
-| **Token Auth** | PAT injected into the remote URL in memory only — never on disk |
-| **Initialize Repo** | `git init` + set remote origin right from the settings panel |
-| **.gitignore Helper** | Write ignore patterns to `.gitignore` without leaving Obsidian |
-
----
+| Full Sync | Pull -> Stage all -> Commit -> Push in one action |
+| Pull | Fetches and merges latest remote changes |
+| Push | Stages all changes, commits with your template, and pushes |
+| Initial Pull | Handles first-time merge with unrelated histories |
+| Auto-Sync | Runs Full Sync on a configurable timer (1 to 120 min) |
+| Sync On Startup | Pulls after Obsidian starts (3-second delay) |
+| Sync On File Change | Debounced Stage -> Commit -> Push after saves |
+| Conflict Modal | Lists conflicted files + clear resolution steps |
+| Status Modal | Shows raw git status output inside Obsidian |
+| Log Modal | Shows last 20 commits from git log --oneline |
+| Status Bar | Live state indicator + last successful sync time |
+| .gitignore Helper | Appends ignore patterns from settings |
+| Local Git Identity | Sets local git user.name and user.email automatically |
+| Token Safety | Token is injected in-memory only, not persisted to git config |
 
 ## Requirements
 
-- **Obsidian** 1.0.0 or later (desktop only)
-- **Git** installed and available on your system `PATH`  
-  - macOS / Linux: usually pre-installed; verify with `git --version`  
-  - Windows: [Git for Windows](https://gitforwindows.org/)
-- A **GitHub account** with a repository created for your vault
-- A **Personal Access Token** (PAT) with the `repo` scope  
-  → [Generate a token](https://github.com/settings/tokens/new?scopes=repo&description=Obsidian+GitHub+Sync)
+- Obsidian desktop app 1.0.0 or later
+- Git installed and available on your PATH
+- GitHub repository URL (HTTPS recommended)
+- Personal Access Token (PAT) with repo scope for HTTPS auth
 
----
+Check git installation:
+
+```bash
+git --version
+```
+
+Install git if missing:
+
+- macOS: xcode-select --install
+- Ubuntu/Debian: sudo apt install git
+- Windows: install from https://gitforwindows.org/
+
+Generate PAT:
+
+- https://github.com/settings/tokens/new?scopes=repo&description=Obsidian+GitHub+Sync
+
+## Quick Setup (Step-by-Step)
+
+Use this if you are setting up the plugin for the first time.
+
+1. Install and enable the plugin from Obsidian Community Plugins.
+2. Open Settings -> GitHub Sync.
+3. Fill Repository section:
+   - GitHub repository URL (full HTTPS URL)
+   - Personal Access Token (repo scope)
+   - Branch (usually main)
+4. Fill Git Identity section:
+   - Author name
+   - Author email
+5. Click Initialize Repo.
+6. Choose setup path:
+   - Remote already has files: click Initial Pull.
+   - Remote is empty: skip Initial Pull and continue.
+7. Click Test Connection and confirm origin is shown correctly.
+8. Optional: edit Commit message template and .gitignore patterns.
+9. Run GitHub Sync: Full Sync once from Command Palette.
+10. Confirm success:
+   - Status bar shows Synced: just now (or similar)
+   - GitHub repo shows your latest commit
+
+## First-Time Setup Scenarios
+
+### Scenario A: Remote repository already has content
+
+Use Initial Pull.
+
+Why: local vault history and remote history may not share a common ancestor.
+
+Flow:
+
+1. Initialize Repo
+2. Initial Pull
+3. Resolve conflicts if prompted
+4. Push
+
+The Initial Pull flow does:
+
+1. Scans for nested git repos and excludes them from tracking
+2. Stages and snapshots local files
+3. Pulls with --allow-unrelated-histories
+
+### Scenario B: Remote repository is empty
+
+Use normal first push.
+
+Flow:
+
+1. Initialize Repo
+2. Push (or Full Sync)
+
+### Scenario C: Existing local git repo in vault
+
+If your vault already has a .git directory, Initialize Repo is still safe and will update origin URL if needed.
 
 ## Installation
 
-### Via Community Plugins (recommended)
+### Community Plugins (recommended)
 
-1. Open Obsidian → **Settings** → **Community Plugins** → **Browse**
-2. Search for **GitHub Sync** and click **Install**
-3. Click **Enable**
-4. Proceed to [Configuration](#configuration)
+1. Obsidian -> Settings -> Community Plugins -> Browse
+2. Search for GitHub Sync
+3. Install
+4. Enable
 
 ### Manual Installation
 
-1. Download the latest release assets from the [Releases](../../releases) page:
-   - `main.js`
-   - `manifest.json`
-2. Create the plugin directory inside your vault:
-   ```
-   <your-vault>/.obsidian/plugins/obsidian-github-sync/
-   ```
-3. Copy the two downloaded files into that directory
-4. Restart Obsidian (or reload plugins via Settings → Community Plugins → reload icon)
-5. Enable **GitHub Sync** in the Community Plugins list
+1. Download from Releases:
+   - main.js
+   - manifest.json
+2. Create directory:
 
----
-
-## Building from Source
-
-Use this method when you want to run the very latest code or contribute changes.
-
-### 1. Clone into the plugin directory
-
+```text
+<your-vault>/.obsidian/plugins/obsidian-github-sync/
 ```
+
+3. Copy files into that directory
+4. Restart Obsidian (or reload plugins)
+5. Enable GitHub Sync
+
+## Build From Source
+
+Use this for local development or contributions.
+
+1. Clone repository into your vault plugins folder:
+
+```bash
 cd /path/to/your-vault/.obsidian/plugins/
 git clone https://github.com/yourname/obsidian-github-sync
 cd obsidian-github-sync
 ```
 
-### 2. Install dependencies
+2. Install dependencies:
 
-```
+```bash
 npm install
 ```
 
-### 3. Build
+3. Build:
 
-**Production build** (minified, no source maps):
-
-```
+```bash
 npm run build
 ```
 
-**Development / watch mode** (rebuilds on every file change):
+4. Or run watch mode during development:
 
-```
+```bash
 npm run dev
 ```
 
-### 4. Enable in Obsidian
+5. In Obsidian, enable the plugin.
 
-- Open **Settings** → **Community Plugins**
-- Toggle on **GitHub Sync**
+Tip: in watch mode, use Reload app without saving (Ctrl/Cmd + R) for quick iteration.
 
-> **Tip:** In watch mode you can reload the plugin without restarting Obsidian by  
-> running the "Reload app without saving" command (`Ctrl/Cmd + R`) or by  
-> disabling and re-enabling the plugin in settings.
+## Settings Reference
 
----
+Open Settings -> GitHub Sync.
 
-## Configuration
+### Git Identity
 
-Open **Settings** → **GitHub Sync** to configure the plugin.
+| Setting | Purpose |
+|---|---|
+| Author name | Written to local git config (user.name) |
+| Author email | Written to local git config (user.email) |
+
+Notes:
+
+- Applied to local repository config only
+- Global ~/.gitconfig is not modified
 
 ### Repository
 
-| Field | Description |
+| Setting | Purpose |
 |---|---|
-| **GitHub Repository URL** | Full HTTPS URL of your repository, e.g. `https://github.com/username/my-vault` |
-| **Personal Access Token** | PAT with `repo` scope. Input is masked like a password field. |
-| **Branch** | Remote branch to sync with (default: `main`) |
+| GitHub repository URL | Full HTTPS repository URL |
+| Personal Access Token | Used for auth with HTTPS remotes |
+| Branch | Pull/push target branch |
 
-#### Initialize Repo
+Actions:
 
-Click **Initialize Repo** if your vault is not yet a git repository.  
-This runs `git init` and sets `origin` to the URL above.  
-It is safe to run even if the repo is already initialised — the remote URL will be updated instead.
-
-#### Test Connection
-
-Click **Test Connection** to run `git remote -v` and verify the remote is wired up correctly.  
-Any embedded token is stripped from the displayed output.
-
----
+- Initialize Repo: runs git init and sets/updates origin
+- Initial Pull: first-time merge for unrelated histories
+- Test Connection: shows git remote -v output (token stripped)
 
 ### Commit
 
-| Field | Description |
+| Setting | Purpose |
 |---|---|
-| **Commit message template** | The message used for every auto-generated commit. `{{date}}` is replaced with the current ISO 8601 timestamp (e.g. `2024-06-15T14:32:00.000Z`). Default: `vault sync: {{date}}` |
-| **Pull before push** | Always pull before pushing (recommended — prevents rejected pushes). Default: `on` |
-
----
+| Commit message template | Supports {{date}} placeholder |
+| Pull before push | Pulls before push to reduce rejections/conflicts |
 
 ### Automatic Sync
 
-| Field | Default | Description |
+| Setting | Default | Purpose |
 |---|---|---|
-| **Enable auto-sync** | `off` | Run a full sync on a fixed interval |
-| **Auto-sync interval** | `10 min` | How often to auto-sync (1–120 minutes, draggable slider) |
-| **Sync on startup** | `off` | Pull from remote 3 seconds after Obsidian loads |
-| **Sync on file change** | `off` | Stage → commit → push 30 seconds after any file is saved |
-
----
+| Enable auto-sync | off | Run Full Sync on interval |
+| Auto-sync interval (minutes) | 10 | Interval between auto runs |
+| Sync on startup | off | Pull after startup delay |
+| Sync on file change | off | Debounced Stage -> Commit -> Push on modify |
 
 ### Interface
 
-| Field | Default | Description |
+| Setting | Default | Purpose |
 |---|---|---|
-| **Show status bar** | `on` | Display sync state in the bottom-right status bar |
-
----
+| Show status bar | on | Shows sync state and last successful sync time |
 
 ### .gitignore Patterns
 
-Enter newline-separated glob patterns you want Git to ignore.  
-Click **Write .gitignore** to append any new patterns to the vault's `.gitignore` file immediately.
+- Add one pattern per line
+- Click Write .gitignore to append new unique patterns
 
-Defaults:
-```
+Default patterns:
+
+```text
 .obsidian/workspace
 .obsidian/workspace.json
 .obsidian/cache
 ```
 
-> These prevent Obsidian's internal workspace state files from being committed, which avoids noisy diffs and cross-device conflicts.
+## Commands Reference
 
----
+All commands appear in Command Palette with GitHub Sync prefix.
 
-## Commands
-
-All commands are available in the **Command Palette** (`Ctrl/Cmd + P`).  
-Every command name is prefixed with `GitHub Sync:` to make them easy to find.
-
-| Command | Description |
+| Command | Action |
 |---|---|
-| **GitHub Sync: Pull** | Pull the latest commits from the remote branch |
-| **GitHub Sync: Push** | Stage all changes → commit → push to remote |
-| **GitHub Sync: Full Sync** | Pull → stage → commit → push in sequence |
-| **GitHub Sync: Show Status** | Open a modal with the output of `git status` |
-| **GitHub Sync: Show Log** | Open a modal with the last 20 commits (`git log --oneline -20`) |
+| GitHub Sync: Pull | Pull latest changes |
+| GitHub Sync: Push | Stage all -> Commit -> Push |
+| GitHub Sync: Full Sync | Pull -> Stage -> Commit -> Push |
+| GitHub Sync: Initial Pull (merge remote into vault) | First-time unrelated-history merge |
+| GitHub Sync: Show Status | Open git status modal |
+| GitHub Sync: Show Log | Open git log modal (20 commits) |
 
-You can assign custom hotkeys to any of these commands via **Settings → Hotkeys**.
+## How Sync Works
 
----
+### Pull
 
-## Status Bar
+1. Build authenticated URL in memory
+2. Run git pull origin <branch>
+3. If unrelated histories are detected, retries with --allow-unrelated-histories
+4. On conflict, opens conflict modal with file list and instructions
 
-When **Show status bar** is enabled, a small indicator appears in the bottom-right corner of the Obsidian window.
+### Push
 
-| State | Icon | Label |
+1. Optional pull first (if Pull before push enabled)
+2. Stage all changes (git add -A)
+3. Ensure local git identity is configured
+4. Commit using template with {{date}} replacement
+5. Push to origin/<branch>
+
+### Full Sync
+
+1. Pull
+2. Stage all
+3. Commit
+4. Push
+
+### Sync on File Change
+
+1. Vault modify event occurs
+2. 30-second debounce starts
+3. Additional changes reset timer
+4. After inactivity, Push flow runs
+
+## Status Bar States
+
+| State | Icon | Meaning |
 |---|---|---|
-| Never synced | `↕` | `Never synced` |
-| Syncing | `↻` (spinning) | `Syncing…` |
-| Success | `↕` | `Synced: 3 min ago` |
-| Failed | `✕` (red) | `Sync failed` |
+| idle | ↕ | Never synced in this session |
+| syncing | ↻ | Sync currently running |
+| success | ↕ | Last sync succeeded, label shows relative time |
+| failed | ✕ | Last sync failed |
 
-**Click the status bar item at any time to trigger a Full Sync.**
+Clicking status bar item triggers Full Sync.
 
-The relative time label (e.g. "3 min ago") refreshes every 30 seconds automatically.
+## Conflict Resolution Guide
 
----
+If pull results in conflicts, resolve before pushing.
 
-## Auto-Sync
+1. Open each conflicted file listed in modal
+2. Find markers:
 
-When **Enable auto-sync** is turned on, the plugin runs a **Full Sync** on every tick of the configured interval.
+```text
+<<<<<<< HEAD
+Your local changes
+=======
+Incoming remote changes
+>>>>>>> origin/main
+```
 
-- The interval is restarted immediately whenever you change the **Auto-sync interval** slider or toggle the switch, so there is no need to restart Obsidian.
-- If a sync is already in progress when the timer fires, that tick is skipped and a notice is shown.
+3. Keep desired content
+4. Remove markers
+5. Save files
+6. Run GitHub Sync: Push
 
-### Sync on File Save
+Use Copy file list in modal if you want to paste conflicted paths elsewhere.
 
-When **Sync on file change** is enabled:
+## Security and Token Handling
 
-1. Every time any file in the vault is saved (the `modify` event), a 30-second debounce timer starts.
-2. If another save happens within those 30 seconds, the timer resets.
-3. After 30 seconds of inactivity, the plugin runs **Stage → Commit → Push**.
+- Token is stored in plugin settings (Obsidian data.json)
+- Token is injected into URL only in memory for git command execution
+- Token is not written to .git/config
+- Token is not shown in notices/log output
+- Test Connection output strips embedded token before display
 
-This groups rapid edits (e.g. writing a long note) into a single commit instead of flooding GitHub with hundreds of tiny commits.
+Recommended:
 
----
-
-## Conflict Resolution
-
-If a `git pull` results in a merge conflict, the plugin immediately opens the **Merge Conflict** modal instead of silently failing.
-
-The modal:
-- Lists every conflicted file
-- Explains the conflict marker format (`<<<<<<<`, `=======`, `>>>>>>>`)
-- Provides step-by-step resolution instructions
-- Includes a **Copy file list** button so you can paste the paths elsewhere
-
-### Resolution Steps
-
-1. Open each conflicted file in the modal's list
-2. Find the conflict markers and decide which changes to keep:
-   ```
-   <<<<<<< HEAD
-   Your local changes
-   =======
-   Incoming remote changes
-   >>>>>>> origin/main
-   ```
-3. Delete the markers and keep only the content you want
-4. Save each file
-5. Run **GitHub Sync: Push** from the Command Palette
-
----
-
-## Token Security
-
-- Your Personal Access Token is stored in Obsidian's `data.json` file (inside `.obsidian/plugins/obsidian-github-sync/`) — the same place all plugin settings are kept.
-- The token is **injected into the remote URL in memory only** at the moment a push or pull command runs (`https://<token>@github.com/...`). It is never written to `.git/config` or any other file on disk.
-- The token is **never logged** to the console or displayed in any notice.
-- The "Test Connection" output strips any embedded token before showing it in a notice.
-
-> **Recommendation:** Add `.obsidian/plugins/obsidian-github-sync/data.json` to your vault's `.gitignore` if you are pushing `.obsidian/` to a shared or public repository.
-
----
+- Add .obsidian/plugins/obsidian-github-sync/data.json to .gitignore if you sync .obsidian folder
+- Use fine-grained or limited-scope tokens where possible
+- Rotate PAT periodically
 
 ## Troubleshooting
 
-### "This vault is not a git repository"
+### This vault is not a git repository
 
-The vault directory has not been initialised with Git.  
-**Fix:** Open plugin settings and click **Initialize Repo**.
+Fix: run Initialize Repo in settings.
 
-### "Invalid GitHub token or repository not found"
+### Invalid GitHub token or repository not found
 
-Either the PAT is incorrect or has expired, or the repository URL is wrong.  
-**Fix:**
-1. [Generate a new PAT](https://github.com/settings/tokens/new?scopes=repo&description=Obsidian+GitHub+Sync) with the `repo` scope
-2. Paste it into **Settings → GitHub Sync → Personal Access Token**
-3. Verify the repository URL is the full HTTPS URL (not SSH)
+1. Regenerate PAT with repo scope
+2. Verify full HTTPS URL
+3. Confirm token still active
 
-### "No network connection or GitHub is unreachable"
+### Push rejected because remote has new changes
 
-Obsidian cannot reach `github.com`.  
-**Fix:** Check your internet connection. If you are behind a proxy, configure `HTTP_PROXY` / `HTTPS_PROXY` in your environment before launching Obsidian.
+Fix: Pull first, resolve conflicts if any, then Push.
 
-### "Push rejected: the remote has changes you don't have locally"
+### No network connection or GitHub unreachable
 
-Someone else pushed to the branch (or you pushed from another machine) since your last pull.  
-**Fix:** Run **GitHub Sync: Pull** first, resolve any conflicts, then run **GitHub Sync: Push**.
+Check internet/proxy/firewall settings and retry.
 
-### Nothing happens when I click the status bar
+### Nothing happens when clicking status bar
 
-Make sure the plugin is enabled in **Settings → Community Plugins** and that you have configured a valid repository URL.
+1. Ensure plugin is enabled
+2. Ensure Show status bar is enabled
+3. Ensure repository URL is configured
 
-### The spinning icon never stops
+### Spinning icon never stops
 
-A sync is still running, or it crashed before it could reset the state. Disable and re-enable the plugin in **Community Plugins** to reset the state.
+Likely a stuck sync state. Disable and re-enable plugin to reset runtime state.
 
-### "git: command not found" / "git is not recognized"
+### git command not found
 
-Git is not on your system `PATH`.  
-- **macOS:** Install Xcode Command Line Tools: `xcode-select --install`  
-- **Linux:** `sudo apt install git` (Debian/Ubuntu) or the equivalent for your distro  
-- **Windows:** Install [Git for Windows](https://gitforwindows.org/) and ensure "Add Git to PATH" is selected during installation
+Install git and ensure it is available in PATH, then restart Obsidian.
 
----
+### Dubious ownership / safe.directory warning
+
+The plugin already passes safe.directory for git commands. If this still appears, verify vault path permissions and ownership in your OS.
+
+### Nested repositories fail during add/commit
+
+Use Initial Pull flow or adjust .gitignore so nested repositories are excluded.
 
 ## FAQ
 
-**Does this work with private repositories?**  
-Yes. Set your PAT in the settings and the plugin will authenticate automatically.
+### Does it work with private repositories?
 
-**Does this work with SSH remotes?**  
-Partially. The token injection only applies to HTTPS URLs. If you configure an SSH remote, git will use your system's SSH key as normal — just leave the PAT field empty.
+Yes.
 
-**Can I use this with a self-hosted GitHub Enterprise instance?**  
-Yes. Enter your instance's HTTPS URL in the repository field. Token injection supports any HTTPS URL.
+### Does it support SSH remotes?
 
-**Will it overwrite my manual git commits?**  
-No. The plugin only ever _adds_ commits on top of whatever history exists. It never force-pushes or rewrites history.
+Yes, but token injection applies only to HTTPS URLs. SSH authentication uses your system SSH setup.
 
-**Can I use a different branch per device?**  
-Yes. Set a different branch name in settings on each device and manage merging manually, or use the same branch and rely on `pull before push` to keep things in sync.
+### Does it support GitHub Enterprise?
 
-**Does it work on mobile?**  
-No. The plugin uses Node.js `child_process` to run native `git` commands. This API is only available in the Obsidian desktop app. The `manifest.json` marks it as `isDesktopOnly: true`.
+Yes, with HTTPS URLs for your enterprise instance.
 
-**Is there a way to exclude specific files from syncing?**  
-Yes. Add glob patterns to the **.gitignore Patterns** field in settings and click **Write .gitignore**. Standard `.gitignore` syntax is supported.
+### Does it rewrite commit history?
 
----
+No. It does not force-push or rewrite history.
+
+### Can I use different branches on different devices?
+
+Yes, but you must manage cross-branch merges manually.
+
+### Does this run on mobile?
+
+No. It is desktop-only because it uses Node child_process to run git.
+
+### Can I exclude files/folders from sync?
+
+Yes, via .gitignore patterns in settings.
 
 ## Contributing
 
-Pull requests are welcome!
+Contributions are welcome.
 
-1. Fork the repository
-2. Create a feature branch: `git checkout -b feat/my-feature`
-3. Make your changes and run `npm run build` to verify it compiles
-4. Commit: `git commit -m "feat: describe your change"`
-5. Push and open a PR
+1. Fork repository
+2. Create branch: git checkout -b feat/my-feature
+3. Make changes
+4. Validate build: npm run build
+5. Commit with clear message
+6. Push and open pull request
 
-Please open an issue first for large changes so we can discuss the approach.
-
----
+For large changes, open an issue first to discuss design.
 
 ## License
 
-MIT © Ali Abdelmoaty.
+MIT (c) Ali Abdelmoaty.
